@@ -3,8 +3,8 @@ const Terminal = @This();
 const std = @import("std");
 const ColorScheme = @import("ColorScheme.zig");
 
-const tty = std.Io.tty;
-const File = std.fs.File;
+const tty = std.Io.Terminal;
+const File = std.Io.File;
 
 writer: *std.Io.Writer,
 config: tty.Config,

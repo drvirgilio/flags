@@ -41,6 +41,23 @@ pub const Positional = struct {
     }
 };
 
+pub fn print(
+    terminal: std.Io.Terminal,
+    style: @import("ColorScheme.zig").Style,
+    comptime format: []const u8,
+    args: anytype,
+) void {
+    for (style) |color| {
+        terminal.setColor(color) catch {};
+    }
+
+    terminal.writer.print(format, args) catch {};
+
+    if (style.len > 0) {
+        terminal.setColor(.reset) catch {};
+    }
+}
+
 pub fn info(comptime Flags: type) FlagsInfo {
     std.debug.assert(@inComptime());
     if (@typeInfo(Flags) != .@"struct") {

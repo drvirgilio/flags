@@ -3,9 +3,8 @@ const Help = @This();
 const std = @import("std");
 const meta = @import("meta.zig");
 
-const File = std.fs.File;
+const File = std.Io.File;
 const ColorScheme = @import("ColorScheme.zig");
-const Terminal = @import("Terminal.zig");
 
 usage: Usage,
 description: ?[]const u8,
@@ -17,16 +16,19 @@ pub const Usage = struct {
     command: []const u8,
     body: []const u8,
 
-    pub fn render(usage: Usage, stdout: File, colors: *const ColorScheme) void {
-        var stdout_writer = stdout.writer(&.{});
-        const term = Terminal.init(stdout, &stdout_writer.interface);
+    pub fn render(usage: Usage, io: std.Io, stdout: File, colors: *const ColorScheme) void {
+        var stdout_writer = stdout.writer(io, &.{});
+        const term = std.Io.Terminal{
+            .writer = &stdout_writer.interface,
+            .mode = std.Io.Terminal.Mode.detect(io, stdout, false, false) catch .no_color,
+        };
         usage.renderToTerminal(term, colors);
     }
 
-    pub fn renderToTerminal(usage: Usage, term: Terminal, colors: *const ColorScheme) void {
-        term.print(colors.header, "Usage: ", .{});
-        term.print(colors.command_name, "{s}", .{usage.command});
-        term.print(colors.usage, "{s}\n", .{usage.body});
+    pub fn renderToTerminal(usage: Usage, term: std.Io.Terminal, colors: *const ColorScheme) void {
+        meta.print(term, colors.header, "Usage: ", .{});
+        meta.print(term, colors.command_name, "{s}", .{usage.command});
+        meta.print(term, colors.usage, "{s}\n", .{usage.body});
     }
 
     pub fn generate(Flags: type, info: meta.FlagsInfo, command: []const u8) Usage {
@@ -100,43 +102,46 @@ const Section = struct {
     }
 };
 
-pub fn render(help: *const Help, stdout: File, colors: *const ColorScheme) void {
-    var stdout_writer = stdout.writer(&.{});
-    const term = Terminal.init(stdout, &stdout_writer.interface);
+pub fn render(help: *const Help, io: std.Io, stdout: File, colors: *const ColorScheme) void {
+    var stdout_writer = stdout.writer(io, &.{});
+    const term = std.Io.Terminal{
+        .writer = &stdout_writer.interface,
+        .mode = std.Io.Terminal.Mode.detect(io, stdout, false, false) catch .no_color,
+    };
     help.usage.renderToTerminal(term, colors);
 
     if (help.description) |description| {
-        term.print(colors.command_description, "\n{s}\n", .{description});
+        meta.print(term, colors.command_description, "\n{s}\n", .{description});
     }
 
     for (help.sections) |section| {
-        term.print(colors.header, "\n{s}\n\n", .{section.header});
+        meta.print(term, colors.header, "\n{s}\n\n", .{section.header});
 
         for (section.items) |item| {
-            term.print(colors.option_name, "  {s}", .{item.name});
+            meta.print(term, colors.option_name, "  {s}", .{item.name});
             if (item.desc) |desc| {
-                term.print(&.{}, " ", .{});
+                meta.print(term, &.{}, " ", .{});
 
                 // Ensure the description gets printed as it looks in the user's Flags struct
                 // (Left-align all lines, even with multi-line descriptions)
                 var lines = std.mem.tokenizeAny(u8, desc, "\r\n");
                 if (lines.next()) |line1| {
                     for (0..(section.max_name_len - item.name.len)) |_| {
-                        term.print(&.{}, " ", .{});
+                        meta.print(term, &.{}, " ", .{});
                     }
-                    term.print(colors.description, "{s}", .{line1});
+                    meta.print(term, colors.description, "{s}", .{line1});
                 }
 
                 while (lines.next()) |line| {
-                    term.print(&.{}, "\n", .{});
+                    meta.print(term, &.{}, "\n", .{});
                     for (0..(section.max_name_len + 3)) |_| {
-                        term.print(&.{}, " ", .{});
+                        meta.print(term, &.{}, " ", .{});
                     }
-                    term.print(colors.description, "{s}", .{line});
+                    meta.print(term, colors.description, "{s}", .{line});
                 }
             }
 
-            term.print(&.{}, "\n", .{});
+            meta.print(term, &.{}, "\n", .{});
         }
     }
 }
